@@ -1,18 +1,50 @@
 import * as Fs from 'fs';
-import ChromeApp from '@ulixee/chrome-app';
+import ChromeApp from '@stag-org/chrome-app';
 import { execSync } from 'child_process';
 import versions from '../versions.json';
 import TemplatePackageJson from '../packages/_chrome-version-template/package.json';
 import PublishedJson from '../npm-published-packages.json';
-import Axios from 'axios';
+import GithubReleases from './GithubReleases';
+import ChromeAppPackageJson from '../packages/chrome-app/package.json';
+
+// Packages go to GitHub Packages under the @stag-org scope. Ulixee's history is in
+// npm-published-packages.json under @ulixee/ names and is ignored here.
+const scope = '@stag-org';
+const registry = 'https://npm.pkg.github.com';
 
 const latestPackageVersion = TemplatePackageJson.version.split('.').pop();
 
 type IPlatform = typeof ChromeApp.prototype.osPlatformName;
 
-const MIN_MAJOR_VERSION_TO_UPDATE = 122;
+const MIN_MAJOR_VERSION_TO_UPDATE = Number(process.env.MIN_MAJOR_VERSION ?? 159);
+
+function isPublished(name: string, version: string): boolean {
+  try {
+    const exists = execSync(`npm view ${name}@${version} version --registry=${registry}`, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return !!exists.trim();
+  } catch (err) {
+    const output = `${err}${err.stdout ?? ''}${err.stderr ?? ''}`;
+    if (output.includes('E404') || output.includes('404')) return false;
+    throw err;
+  }
+}
+
+function publishChromeAppIfNeeded(): void {
+  const { name, version } = ChromeAppPackageJson;
+  if (isPublished(name, version)) return;
+  console.log('Publishing %s@%s', name, version);
+  execSync(`npm publish --registry=${registry}`, {
+    cwd: `${__dirname}/../packages/chrome-app`,
+    stdio: 'inherit',
+  });
+}
 
 async function main() {
+  publishChromeAppIfNeeded();
+  const releases = new GithubReleases();
   const versionMap: {
     [majorVersion: string]: [minor: number, patch: number, platforms: IPlatform[]][];
   } = {};
@@ -35,7 +67,7 @@ async function main() {
       if (parseInt(major, 10) < MIN_MAJOR_VERSION_TO_UPDATE) continue;
       // we use Chrome's version
       const version = `${minor}.${patch}.${latestPackageVersion}`;
-      const name = `@ulixee/chrome-${major}-0`;
+      const name = `${scope}/chrome-${major}-0`;
       const fullVersion = `${major}.0.${minor}.${patch}`;
 
       for (const os of oses) {
@@ -71,19 +103,10 @@ async function main() {
       Fs.copyFileSync(`${srcDir}/install.js`, `${outDir}/install.js`);
       Fs.writeFileSync(`${outDir}/package.json`, JSON.stringify(newPackage, null, 2));
 
-      console.log(`npm show ${name}@${version}`);
-
-      try {
-        const exists = execSync(`npm show ${name}@${version}`, { encoding: 'utf8' });
-        if (exists) {
-          PublishedJson[name].versions.push(version);
-          PublishedJson[name].versions.sort(versionSort);
-          continue;
-        }
-      } catch (err) {
-        if (!String(err).includes(`code E404`)) {
-          throw err;
-        }
+      if (isPublished(name, version)) {
+        PublishedJson[name].versions.push(version);
+        PublishedJson[name].versions.sort(versionSort);
+        continue;
       }
 
       try {
@@ -92,13 +115,11 @@ async function main() {
         for (const [os, version] of Object.entries(lastVersionByOs)) {
           if (os === 'linux_rpm') continue;
           const downloadFilename = `chrome_${version}_${os}.tar.gz`;
-          const url = `https://github.com/ulixee/chrome-versions/releases/download/${version}/${downloadFilename}`;
-          const response = await Axios.head(url).catch(err => err.response);
-          if (response.status !== 200) {
-            console.warn('Chrome Asset not available on github', {
+          const release = await releases.get(version);
+          if (!release?.assets.some(x => x.name === downloadFilename)) {
+            console.warn('Chrome asset not available on GitHub yet', {
               downloadFilename,
               fullVersion,
-              response: { status: response.status, headers: response.headers },
             });
             hasAllVersions = false;
             break;
@@ -110,8 +131,9 @@ async function main() {
         continue;
       }
 
-      execSync('npm publish --access=public', {
+      execSync(`npm publish --registry=${registry}`, {
         cwd: outDir,
+        stdio: 'inherit',
       });
 
       PublishedJson[name].versions.push(version);

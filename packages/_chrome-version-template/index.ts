@@ -1,4 +1,4 @@
-import ChromeApp from '@ulixee/chrome-app';
+import ChromeApp from '@stag-org/chrome-app';
 const { fullVersion, fullVersionOverridesByOs } = require('./package.json');
 
 class Chrome extends ChromeApp {

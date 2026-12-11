@@ -1,16 +1,16 @@
 {
-  "name": "@ulixee/chrome-app",
-  "version": "1.0.4",
+  "name": "@stag-org/chrome-app",
+  "version": "1.1.0",
   "description": "Chrome App driver",
   "license": "MIT",
-  "repository": "git@github.com:ulixee/chrome-versions.git",
-  "author": "Ulixee",
+  "repository": "git@github.com:Stag-Org/chrome-versions.git",
+  "author": "Stag-Org (forked from Ulixee)",
   "bin": {
     "install-browser-deps": "./bin/installDeps.js"
   },
   "main": "index.js",
   "types": "index.d.ts",
-  "homepage": "https://ulixee.org",
+  "homepage": "https://github.com/Stag-Org/chrome-versions",
   "dependencies": {
     "progress": "^2.0.3",
     "tar": "^7.4.3",
@@ -18,5 +18,16 @@
   },
   "devDependencies": {
     "@types/tar": "^4.0.4"
-  }
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "lib/*.js",
+    "lib/*.d.ts",
+    "bin/*.js",
+    "bin/*.sh"
+  ]
 }

@@ -6,10 +6,15 @@ import * as Windows from './windows';
 import * as Debian from './debian';
 
 const osesToSync = process.env.SYNC_OS_KEYS.split(',').map(x => x.trim());
+// Only build releases from this Chrome major version up. versions.json keeps Ulixee's history
+// back to Chrome 80, and Google no longer serves most of those installers.
+export const MIN_MAJOR_VERSION_TO_SYNC = Number(process.env.MIN_MAJOR_VERSION ?? 159);
 
 async function syncVersions() {
   const releases = new GithubReleases();
-  const versionEntries = Object.entries(versions);
+  const versionEntries = Object.entries(versions).filter(
+    ([version]) => Number(version.split('.')[0]) >= MIN_MAJOR_VERSION_TO_SYNC,
+  );
   // sort by version key descending
   versionEntries.sort((a, b) => {
     return a[0].localeCompare(b[0]);

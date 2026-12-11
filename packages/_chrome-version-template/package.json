@@ -1,6 +1,6 @@
 {
-  "name": "@ulixee/chrome-version-template",
-  "version": "1.0.11",
+  "name": "@stag-org/chrome-version-template",
+  "version": "1.1.0",
   "fullVersion": "[fill-in full chrome version]",
   "private": true,
   "main": "index.js",
@@ -8,16 +8,19 @@
   "description": "Chrome browser executable pinned to the package version.",
   "license": "MIT",
   "scripts": {},
-  "repository": "git@github.com:ulixee/chrome-versions.git",
-  "author": "Ulixee",
+  "repository": "git@github.com:Stag-Org/chrome-versions.git",
+  "author": "Stag-Org (forked from Ulixee)",
   "files": [
     "index.js",
     "index.d.ts",
     "index.d.ts.map",
     "install.js"
   ],
-  "homepage": "https://ulixee.org",
+  "homepage": "https://github.com/Stag-Org/chrome-versions",
   "dependencies": {
-    "@ulixee/chrome-app": "^1.0.3"
+    "@stag-org/chrome-app": "^1.1.0"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   }
 }

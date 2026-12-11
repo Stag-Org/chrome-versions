@@ -1,4 +1,4 @@
 const Chrome = require('./index');
-const { installChrome } = require('@ulixee/chrome-app/lib/installChrome');
+const { installChrome } = require('@stag-org/chrome-app/lib/installChrome');
 
 installChrome(new Chrome()).catch(() => null);

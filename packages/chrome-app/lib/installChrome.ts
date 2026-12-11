@@ -7,8 +7,8 @@ import * as Tar from 'tar';
 import * as Fs from 'fs';
 import { existsSync } from 'fs';
 import ChromeApp from '../index';
+import { getGithubToken, getMirrorUrl, getPublicDownloadUrl, getRepo } from './downloadSource';
 
-const downloadSource = `https://github.com/ulixee/chrome-versions/releases/download`;
 const skipDownloadEnvVar = 'HERO_SKIP_CHROME_DOWNLOAD';
 
 export async function installChrome(chromeApp: ChromeApp) {
@@ -26,12 +26,12 @@ export async function installChrome(chromeApp: ChromeApp) {
     const osPlatformName = chromeApp.osPlatformName;
     const downloadFilename = `chrome_${fullVersion}_${osPlatformName}.tar.gz`;
 
-    const url = `${downloadSource}/${fullVersion}/${downloadFilename}`;
+    const { url, headers } = await getDownloadRequest(fullVersion, downloadFilename);
     npmlog(`Downloading Chrome ${fullVersion} from ${url}.`);
 
     const cwd = chromeApp.workingDir;
     if (!existsSync(cwd)) Fs.mkdirSync(cwd, { recursive: true });
-    await downloadFile(chromeApp.fullVersion, url, cwd);
+    await downloadFile(chromeApp.fullVersion, url, cwd, headers);
     await Fs.promises.chmod(chromeApp.executablePath, 0o755);
     if (chromeApp.symlinkVersionDir) {
       await Fs.promises.symlink(chromeApp.versionDir, chromeApp.symlinkVersionDir, 'dir');
@@ -50,13 +50,80 @@ export async function installChrome(chromeApp: ChromeApp) {
   }
 }
 
-function downloadFile(fullVersion: string, url: string, cwd: string): Promise<void> {
+export async function getDownloadRequest(
+  fullVersion: string,
+  downloadFilename: string,
+): Promise<{ url: string; headers?: Record<string, string> }> {
+  const token = getGithubToken();
+  if (getMirrorUrl() || !token) {
+    return { url: getPublicDownloadUrl(fullVersion, downloadFilename) };
+  }
+
+  // Release assets in a private repository can only be downloaded through the API.
+  const apiHeaders = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'stag-org-chrome-app',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  const apiBase = (process.env.CHROME_VERSIONS_API_URL || 'https://api.github.com').replace(/\/+$/, '');
+  const releaseUrl = `${apiBase}/repos/${getRepo()}/releases/tags/${fullVersion}`;
+  const release = await getJson(releaseUrl, apiHeaders);
+  const asset = release.assets?.find(x => x.name === downloadFilename);
+  if (!asset) {
+    throw new Error(`Release ${fullVersion} in ${getRepo()} has no asset ${downloadFilename}`);
+  }
+  return {
+    url: asset.url,
+    headers: { ...apiHeaders, Accept: 'application/octet-stream' },
+  };
+}
+
+function getJson(url: string, headers: Record<string, string>): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const request = httpGet(
+      url,
+      response => {
+        const chunks: Buffer[] = [];
+        response.on('data', chunk => chunks.push(chunk));
+        response.on('error', reject);
+        response.on('end', () => {
+          const body = Buffer.concat(chunks).toString('utf8');
+          if (response.statusCode !== 200) {
+            reject(
+              new Error(
+                `GitHub API returned ${response.statusCode} for ${url}. Check that your token can read ${getRepo()}. ${body}`,
+              ),
+            );
+            return;
+          }
+          try {
+            resolve(JSON.parse(body));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+      headers,
+    );
+    request.once('error', reject);
+  });
+}
+
+function downloadFile(
+  fullVersion: string,
+  url: string,
+  cwd: string,
+  headers?: Record<string, string>,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = httpGet(url, response => {
       if (response.statusCode !== 200) {
-        const error = new Error(
-          `Download failed: server returned code ${response.statusCode}. URL: ${url}`,
-        );
+        let message = `Download failed: server returned code ${response.statusCode}. URL: ${url}`;
+        if (response.statusCode === 404 && !headers?.Authorization) {
+          message += `. If ${getRepo()} is private, set CHROME_VERSIONS_TOKEN (or GITHUB_TOKEN) to a token that can read it.`;
+        }
+        const error = new Error(message);
         // consume response data to free up memory
         response.resume();
         reject(error);
@@ -70,7 +137,8 @@ function downloadFile(fullVersion: string, url: string, cwd: string): Promise<vo
             cwd,
           }),
         )
-        .on('finish', resolve);
+        .on('finish', resolve)
+        .on('error', reject);
 
       const totalBytes = parseInt(response.headers['content-length'], 10);
       const mb = totalBytes / 1e3 / 1e3;
@@ -93,7 +161,7 @@ function downloadFile(fullVersion: string, url: string, cwd: string): Promise<vo
         progressBar.tick(downloadedBytes - lastDownloadedBytes);
         lastDownloadedBytes = downloadedBytes;
       });
-    });
+    }, headers);
     request.once('error', reject);
   });
 }
@@ -119,13 +187,23 @@ export function shouldSkipDownload() {
   return false;
 }
 
-function httpGet(url: string, response: (x: http.IncomingMessage) => void): http.ClientRequest {
+function httpGet(
+  url: string,
+  response: (x: http.IncomingMessage) => void,
+  headers?: Record<string, string>,
+): http.ClientRequest {
   const options = getRequestOptionsWithProxy(url);
-  const httpModule = options.protocol === 'https:' ? https : http;
+  if (headers) options.headers = { ...(options.headers ?? {}), ...headers };
+  const httpModule = url.startsWith('https:') ? https : http;
 
   const request = httpModule.request(options, (res: http.IncomingMessage): void => {
     if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-      httpGet(res.headers.location, response);
+      res.resume();
+      // Redirects from the GitHub API go to signed storage urls that reject an Authorization
+      // header, so only keep headers when staying on the same host.
+      const location = new URL(res.headers.location, url).href;
+      const sameHost = new URL(location).host === new URL(url).host;
+      httpGet(location, response, sameHost ? headers : undefined);
     } else {
       response(res);
     }

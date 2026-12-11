@@ -2,11 +2,16 @@ name: Check For Chrome Updates
 
 on:
   schedule:
-    # Run at 10am daily
+    # Run at 10am UTC daily
     - cron: '0 10 * * *'
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: write # commit versions.json
+  actions: write # start Sync Version Releases
 
 jobs:
   cron:
@@ -15,25 +20,30 @@ jobs:
     steps:
       - name: Check out Git repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref }}
-          token: ${{ secrets.PAT }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Yarn Install
         run: yarn
         env:
-          SA_REPLAY_SKIP_BINARY_DOWNLOAD: true
-          SA_SKIP_DOWNLOAD: false
-          HERO_SKIP_CHROME_DOWNLOAD: false
+          HERO_SKIP_CHROME_DOWNLOAD: true
 
       - name: Check for Chrome Updates
         run: node ./scripts/checkChromeForUpdates.js
 
-      - uses: stefanzweifel/git-auto-commit-action@v5
+      - name: Commit versions.json
+        id: commit
+        uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: Automatic Stable Channel check
+          file_pattern: versions.json
+
+      # A push made with GITHUB_TOKEN doesn't trigger other workflows, but workflow_dispatch does.
+      - name: Start Sync Version Releases
+        if: steps.commit.outputs.changes_detected == 'true'
+        run: gh workflow run sync-versions.yml --ref ${{ github.ref_name }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

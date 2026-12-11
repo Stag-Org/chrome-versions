@@ -39,12 +39,12 @@ export default async function convertMacDmg(
   Fs.writeFileSync(plistPath, Plist.build(plist), 'utf8');
 
   if (needsSignature) {
-    execSync(`xattr -dr com.apple.FinderInfo "${tmp}/Google Chrome.app"`)
-    execSync(`xattr -lr "${tmp}/Google Chrome.app"`, { stdio: 'inherit' });
-    execSync(
-      `codesign --force --deep --sign "Developer ID Application: Data Liberation Foundation INC (DY8K483XWV)" "${tmp}/Google Chrome.app" -v`,
-      { stdio: 'inherit' },
-    );
+    // Apple silicon refuses to run unsigned code. Sign ad hoc: Hero re-signs the app ad hoc
+    // before launch anyway (MacChromeBundle.ts), so a Developer ID certificate isn't needed.
+    execSync(`xattr -cr "${tmp}/Google Chrome.app"`);
+    execSync(`codesign --force --deep --sign - "${tmp}/Google Chrome.app" -v`, {
+      stdio: 'inherit',
+    });
   }
 
   await createTarGz(extractToPath, `${tmp}`, ['Google Chrome.app']);
