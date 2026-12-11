@@ -1,4 +1,5 @@
 name: Check For Chrome Updates
+# Records new stable Chrome versions in versions.json, then starts sync-versions.yml.
 
 on:
   schedule:
