@@ -6,6 +6,9 @@ import Versions from './Versions';
 
 const parser = new xml2js.Parser({ explicitArray: false, async: true });
 const DEBUG_UPDATE = process.env.DEBUG_UPDATE === '1';
+// Optional, e.g. "159.": asks the update service for that version instead of the newest one it
+// rolls out to this client, which helps while Google stages a release to a fraction of users.
+const TARGET_VERSION_PREFIX = process.env.TARGET_VERSION_PREFIX || '';
 
 const UPDATE2_URL = 'https://tools.google.com/service/update2';
 const MAC_JSON_URL = 'https://update.googleapis.com/service/update2/json';
@@ -53,7 +56,7 @@ async function getChromeUpdateUrls(os: 'win' | 'mac', arch: 'x64' | 'x86' | 'arm
     <hw sse='1' sse2='1' sse3='1' ssse3='1' sse41='1' sse42='1' avx='1' physmemory='12582912' />
     <os platform='win' version='${WINDOWS_VERSION}' arch='${arch}'/>
     <app appid='${WINDOWS_APP_ID}'${apAttr} version='0.0.0.0' brand='GGLS'>
-        <updatecheck/>
+        <updatecheck${TARGET_VERSION_PREFIX ? ` targetversionprefix='${TARGET_VERSION_PREFIX}'` : ''}/>
     </app>
 </request>`;
 
@@ -130,7 +133,7 @@ async function getChromeUpdateUrlsMacJson(arch: 'x64' | 'arm64') {
           brand: 'GGRO',
           enabled: true,
           version: '0.0.0.0',
-          updatecheck: {},
+          updatecheck: TARGET_VERSION_PREFIX ? { targetversionprefix: TARGET_VERSION_PREFIX } : {},
         },
       ],
     },

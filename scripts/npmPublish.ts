@@ -16,6 +16,12 @@ const latestPackageVersion = TemplatePackageJson.version.split('.').pop();
 
 type IPlatform = typeof ChromeApp.prototype.osPlatformName;
 
+// A package version is never republished, so wait until every OS has a build.
+const REQUIRED_OSES = (process.env.REQUIRED_OSES ?? 'linux,mac,mac_arm64,win32,win64')
+  .split(',')
+  .map(x => x.trim())
+  .filter(Boolean);
+
 const MIN_MAJOR_VERSION_TO_UPDATE = Number(process.env.MIN_MAJOR_VERSION ?? 159);
 
 function isPublished(name: string, version: string): boolean {
@@ -106,6 +112,12 @@ async function main() {
       if (isPublished(name, version)) {
         PublishedJson[name].versions.push(version);
         PublishedJson[name].versions.sort(versionSort);
+        continue;
+      }
+
+      const missingOses = REQUIRED_OSES.filter(os => !lastVersionByOs[os]);
+      if (missingOses.length) {
+        console.log('Not publishing %s@%s yet; no build for %s', name, version, missingOses);
         continue;
       }
 

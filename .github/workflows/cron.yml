@@ -6,6 +6,15 @@ on:
     # Run at 10am UTC daily
     - cron: '0 10 * * *'
   workflow_dispatch:
+    inputs:
+      target_version_prefix:
+        description: 'Ask Google for this version prefix, e.g. "159." (optional)'
+        required: false
+        default: ''
+      debug:
+        description: 'Log update service requests and responses'
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,6 +43,9 @@ jobs:
 
       - name: Check for Chrome Updates
         run: node ./scripts/checkChromeForUpdates.js
+        env:
+          TARGET_VERSION_PREFIX: ${{ inputs.target_version_prefix }}
+          DEBUG_UPDATE: ${{ inputs.debug && '1' || '' }}
 
       - name: Commit versions.json
         id: commit
