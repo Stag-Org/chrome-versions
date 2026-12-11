@@ -1,0 +1,28 @@
+name: Show Package Info
+
+# Prints the registry metadata (tarball url, integrity) of a published @stag-org package, which
+# is what a yarn.lock entry needs.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Package and version, e.g. @stag-org/chrome-app@1.1.0'
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@stag-org'
+      - run: npm view "$PACKAGE" name version dist dependencies --json
+        env:
+          PACKAGE: ${{ inputs.package }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
