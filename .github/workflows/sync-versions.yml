@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      min_major_version:
+        description: 'Oldest Chrome major to build releases and packages for (e.g. 158)'
+        required: false
+        default: '159'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,8 +18,8 @@ permissions:
   packages: write # publish @stag-org packages to GitHub Packages
 
 env:
-  # Only Chrome majors from this version up get releases and packages.
-  MIN_MAJOR_VERSION: 159
+  # Only Chrome majors from this version up get releases and packages. Push runs have no inputs and use 159.
+  MIN_MAJOR_VERSION: ${{ inputs.min_major_version || '159' }}
 
 jobs:
   windows:
