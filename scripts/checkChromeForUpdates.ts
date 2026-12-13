@@ -38,9 +38,13 @@ function buildUpdate2Url(body: string) {
   return url.toString();
 }
 
-async function getChromeUpdateUrls(os: 'win' | 'mac', arch: 'x64' | 'x86' | 'arm64') {
+async function getChromeUpdateUrls(
+  os: 'win' | 'mac',
+  arch: 'x64' | 'x86' | 'arm64',
+  targetVersionPrefix = TARGET_VERSION_PREFIX,
+) {
   if (os === 'mac') {
-    await getChromeUpdateUrlsMacJson(arch as any);
+    await getChromeUpdateUrlsMacJson(arch as any, targetVersionPrefix);
     return;
   }
 
@@ -56,7 +60,7 @@ async function getChromeUpdateUrls(os: 'win' | 'mac', arch: 'x64' | 'x86' | 'arm
     <hw sse='1' sse2='1' sse3='1' ssse3='1' sse41='1' sse42='1' avx='1' physmemory='12582912' />
     <os platform='win' version='${WINDOWS_VERSION}' arch='${arch}'/>
     <app appid='${WINDOWS_APP_ID}'${apAttr} version='0.0.0.0' brand='GGLS'>
-        <updatecheck${TARGET_VERSION_PREFIX ? ` targetversionprefix='${TARGET_VERSION_PREFIX}'` : ''}/>
+        <updatecheck${targetVersionPrefix ? ` targetversionprefix='${targetVersionPrefix}'` : ''}/>
     </app>
 </request>`;
 
@@ -103,7 +107,7 @@ async function getChromeUpdateUrls(os: 'win' | 'mac', arch: 'x64' | 'x86' | 'arm
   }
 }
 
-async function getChromeUpdateUrlsMacJson(arch: 'x64' | 'arm64') {
+async function getChromeUpdateUrlsMacJson(arch: 'x64' | 'arm64', targetVersionPrefix: string) {
   const requestId = `{${uuid()}}`;
   const sessionId = `{${uuid()}}`;
   const archValue = arch === 'arm64' ? 'arm64' : 'x64';
@@ -133,7 +137,7 @@ async function getChromeUpdateUrlsMacJson(arch: 'x64' | 'arm64') {
           brand: 'GGRO',
           enabled: true,
           version: '0.0.0.0',
-          updatecheck: TARGET_VERSION_PREFIX ? { targetversionprefix: TARGET_VERSION_PREFIX } : {},
+          updatecheck: targetVersionPrefix ? { targetversionprefix: targetVersionPrefix } : {},
         },
       ],
     },
@@ -160,7 +164,9 @@ async function getChromeUpdateUrlsMacJson(arch: 'x64' | 'arm64') {
     console.log('Update response body (mac json)', responseData);
   }
 
-  const app = Array.isArray(responseData?.response?.apps) ? responseData.response.apps[0] : undefined;
+  const app = Array.isArray(responseData?.response?.apps)
+    ? responseData.response.apps[0]
+    : undefined;
   const update = app?.updatecheck;
   if (!update || update.status !== 'ok') {
     if (DEBUG_UPDATE) console.log('Update check status (mac json)', update?.status);
@@ -174,7 +180,12 @@ async function getChromeUpdateUrlsMacJson(arch: 'x64' | 'arm64') {
       if (op?.type !== 'download') continue;
       for (const urlEntry of op.urls ?? []) {
         const url = urlEntry?.url ?? urlEntry;
-        if (url && url.startsWith('http://dl.google.com/release2') && url.endsWith('.crx3') && nextVersion) {
+        if (
+          url &&
+          url.startsWith('http://dl.google.com/release2') &&
+          url.endsWith('.crx3') &&
+          nextVersion
+        ) {
           Versions.set(nextVersion, {
             [osKey]: url,
           });
@@ -204,10 +215,47 @@ async function getChromeUpdateUrlsLinux() {
   }
 }
 
+/**
+ * Newest stable Chrome major on Windows and Mac according to Chromium Dash. Google stages each
+ * release, so for days the update service can still hand this client the previous major; asking
+ * with targetversionprefix for the newest major gets the new builds as soon as they're stable.
+ */
+async function getNewestStableMajor(): Promise<number | undefined> {
+  let newest: number | undefined;
+  for (const platform of ['Windows', 'Mac']) {
+    try {
+      const request = await Axios.get(
+        `https://chromiumdash.appspot.com/fetch_releases?channel=stable&platform=${platform}&num=1&offset=0`,
+        { responseType: 'json' },
+      );
+      const major = Number(String(request.data?.[0]?.version ?? '').split('.')[0]);
+      if (major && (!newest || major > newest)) newest = major;
+    } catch (error) {
+      console.log(
+        'Could not read the newest stable version for %s from Chromium Dash',
+        platform,
+        error.message,
+      );
+    }
+  }
+  return newest;
+}
+
+async function checkAllOses(targetVersionPrefix: string) {
+  await getChromeUpdateUrls('mac', 'arm64', targetVersionPrefix);
+  await getChromeUpdateUrls('mac', 'x64', targetVersionPrefix);
+  await getChromeUpdateUrls('win', 'x86', targetVersionPrefix);
+  await getChromeUpdateUrls('win', 'x64', targetVersionPrefix);
+}
+
 (async function main() {
-  await getChromeUpdateUrls('mac', 'arm64');
-  await getChromeUpdateUrls('mac', 'x64');
-  await getChromeUpdateUrls('win', 'x86');
-  await getChromeUpdateUrls('win', 'x64');
+  await checkAllOses(TARGET_VERSION_PREFIX);
+  if (!TARGET_VERSION_PREFIX) {
+    const newestMajor = await getNewestStableMajor();
+    if (newestMajor) {
+      console.log('Also asking for the newest stable major, %s', newestMajor);
+      await checkAllOses(`${newestMajor}.`);
+    }
+  }
   await getChromeUpdateUrlsLinux();
 })();
