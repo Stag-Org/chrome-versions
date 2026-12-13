@@ -28,6 +28,11 @@ export default async function convertMacDmg(
     await extractDmg(downloadedDmg, tmp);
   }
 
+  // Google-update .crx3 downloads are zips without Unix file modes, so every helper (crashpad,
+  // Renderer, GPU...) arrives without its execute bit and Chrome crashes at launch. Restore it.
+  const restored = restoreExecutableBits(`${tmp}/Google Chrome.app`);
+  console.log('Restored execute bits on %s Mach-O files', restored);
+
   console.log('Removing app signing at %s', `${tmp}/Google Chrome.app`);
 
   execSync(`codesign --remove-signature "${tmp}/Google Chrome.app"`);
@@ -49,6 +54,40 @@ export default async function convertMacDmg(
 
   await createTarGz(extractToPath, `${tmp}`, ['Google Chrome.app']);
   console.log(`${chromeVersion} for mac converted`);
+}
+
+const MACH_O_MAGICS = new Set([
+  'feedface', // 32-bit
+  'feedfacf', // 64-bit
+  'cefaedfe', // 32-bit, little-endian
+  'cffaedfe', // 64-bit, little-endian
+  'cafebabe', // universal (fat)
+  'bebafeca', // universal (fat), little-endian
+]);
+
+/** Adds the execute bit to every Mach-O file in the app bundle. Returns how many were Mach-O. */
+export function restoreExecutableBits(appPath: string): number {
+  let count = 0;
+  const walk = (dir: string): void => {
+    for (const entry of Fs.readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(entryPath);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const fd = Fs.openSync(entryPath, 'r');
+      const magic = Buffer.alloc(4);
+      const bytesRead = Fs.readSync(fd, magic, 0, 4, 0);
+      Fs.closeSync(fd);
+      if (bytesRead < 4 || !MACH_O_MAGICS.has(magic.toString('hex'))) continue;
+      const mode = Fs.statSync(entryPath).mode;
+      Fs.chmodSync(entryPath, mode | 0o111);
+      count += 1;
+    }
+  };
+  walk(appPath);
+  return count;
 }
 
 async function extractCrx3(downloaded: string, extractTo: string) {
