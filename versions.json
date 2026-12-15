@@ -1,4 +1,7 @@
 {
+  "160.0.8195.19": {
+    "mac": "http://dl.google.com/release2/chrome/ihq5tpjyildncqsyf4i6kvd4ru_160.0.8195.19/com-google-chrome_160.0.8195.19_all_bny4askqpfvl53c3b5nssg6pya.crx3"
+  },
   "159.0.8154.59": {
     "win32": "http://dl.google.com/release2/chrome/amw3llaqrpzolwj2ohfx5oglly_159.0.8154.59/159.0.8154.59_chrome_installer_uncompressed.exe",
     "win64": "http://dl.google.com/release2/chrome/adxbapj2uufys6l6umeblsgbn3fq_159.0.8154.59/159.0.8154.59_chrome_installer_uncompressed.exe",
