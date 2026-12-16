@@ -3,6 +3,7 @@
 > **Stag-Org fork** of [ulixee/chrome-versions](https://github.com/ulixee/chrome-versions), which stopped at Chrome 148. Differences from Ulixee:
 >
 > - Releases are built from Chrome 159 up (`MIN_MAJOR_VERSION`); Ulixee's `versions.json` history is kept but not synced.
+> - **Older Chromes are copies of Ulixee's builds.** Google no longer serves installers for old Chrome, so the manual "Mirror Ulixee Releases" workflow (`mirror-ulixee-releases.yml`) copies the release assets of the versions it's given from `ulixee/chrome-versions` and publishes their majors (`ONLY_MAJORS`). So far that's `@stag-org/chrome-135-0` (135.0.7049.115; Linux 135.0.7049.114) and `@stag-org/chrome-130-0` (130.0.6723.117; Linux 130.0.6723.116), which Hero's weekly older-Chrome tests install. Hero uses no `@ulixee/chrome-*` package any more. A newly published package also needs Stag-Org/hero added under its "Manage Actions access" before Hero's workflows can install it.
 > - Packages are `@stag-org/chrome-app` and `@stag-org/chrome-<major>-0`, published to GitHub Packages.
 > - This repository is private, so `@stag-org/chrome-app` downloads release assets through the GitHub API with a token. It uses the first of `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN` or the `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. The token needs read access to this repository (a classic PAT with `repo` and `read:packages`, or a fine-grained token with Contents: read).
 > - `CHROME_VERSIONS_REPO` (`owner/repo`) or `CHROME_VERSIONS_DOWNLOAD_URL` (a mirror holding `<version>/chrome_<version>_<os>.tar.gz`) change where Chrome is downloaded from.
@@ -16,7 +17,7 @@
 > //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 > ```
 >
-> then `npm install @stag-org/chrome-159-0`.
+> then `npm install @stag-org/chrome-158-0` (or `chrome-159-0`, `chrome-135-0`, `chrome-130-0`).
 
 This project maintains versions of Google Chrome that can be run side-by-side and will preserve their original version (ie, no auto-updating).
 
