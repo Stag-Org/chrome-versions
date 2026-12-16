@@ -2,6 +2,17 @@
   "160.0.8195.19": {
     "mac": "http://dl.google.com/release2/chrome/ihq5tpjyildncqsyf4i6kvd4ru_160.0.8195.19/com-google-chrome_160.0.8195.19_all_bny4askqpfvl53c3b5nssg6pya.crx3"
   },
+  "159.0.8154.108": {
+    "win32": "http://dl.google.com/release2/chrome/begxtrkwbbl6vsy6wrbjogz7sm_159.0.8154.108/159.0.8154.108_chrome_installer_uncompressed.exe",
+    "win64": "http://dl.google.com/release2/chrome/la4lhznkcwaq2yxveqpoogwlhq_159.0.8154.108/159.0.8154.108_chrome_installer_uncompressed.exe",
+    "mac_arm64": "http://dl.google.com/release2/chrome/acq3jdd6uhpo5htyg3cbhy56joxq_159.0.8154.108/com-google-chrome_159.0.8154.108_all_adx2w3xf6o4h4raldtezu7lzwjpa.crx3",
+    "mac": "http://dl.google.com/release2/chrome/acq3jdd6uhpo5htyg3cbhy56joxq_159.0.8154.108/com-google-chrome_159.0.8154.108_all_adx2w3xf6o4h4raldtezu7lzwjpa.crx3"
+  },
+  "159.0.8154.107": {
+    "mac": "http://dl.google.com/release2/chrome/cnvbluyxor2zm7npsnwhvlehqi_159.0.8154.107/com-google-chrome_159.0.8154.107_all_ad4k2noq5f7kaakpop3yzydifzgq.crx3",
+    "linux": "http://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.107-1_amd64.deb",
+    "linux_rpm": "http://dl.google.com/linux/chrome/rpm/stable/x86_64/google-chrome-stable-159.0.8154.107-1.x86_64.rpm"
+  },
   "159.0.8154.59": {
     "win32": "http://dl.google.com/release2/chrome/amw3llaqrpzolwj2ohfx5oglly_159.0.8154.59/159.0.8154.59_chrome_installer_uncompressed.exe",
     "win64": "http://dl.google.com/release2/chrome/adxbapj2uufys6l6umeblsgbn3fq_159.0.8154.59/159.0.8154.59_chrome_installer_uncompressed.exe",
