@@ -13,5 +13,15 @@
   },
   "@stag-org/chrome-160-0": {
     "versions": []
+  },
+  "@stag-org/chrome-130-0": {
+    "versions": [
+      "6723.117.0"
+    ]
+  },
+  "@stag-org/chrome-135-0": {
+    "versions": [
+      "7049.115.0"
+    ]
   }
 }
