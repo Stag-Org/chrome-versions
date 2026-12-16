@@ -23,6 +23,11 @@ const REQUIRED_OSES = (process.env.REQUIRED_OSES ?? 'linux,mac,mac_arm64,win32,w
   .filter(Boolean);
 
 const MIN_MAJOR_VERSION_TO_UPDATE = Number(process.env.MIN_MAJOR_VERSION ?? 159);
+// Optional comma-separated list of Chrome majors to publish, e.g. "130,135" for mirrored older releases.
+const ONLY_MAJORS = (process.env.ONLY_MAJORS ?? '')
+  .split(',')
+  .map(x => x.trim())
+  .filter(Boolean);
 
 function isPublished(name: string, version: string): boolean {
   try {
@@ -70,7 +75,9 @@ async function main() {
   for (const [major, versions] of Object.entries(versionMap)) {
     const lastVersionByOs: Partial<Record<IPlatform, string>> = {};
     for (const [minor, patch, oses] of versions) {
-      if (parseInt(major, 10) < MIN_MAJOR_VERSION_TO_UPDATE) continue;
+      if (ONLY_MAJORS.length) {
+        if (!ONLY_MAJORS.includes(major)) continue;
+      } else if (parseInt(major, 10) < MIN_MAJOR_VERSION_TO_UPDATE) continue;
       // we use Chrome's version
       const version = `${minor}.${patch}.${latestPackageVersion}`;
       const name = `${scope}/chrome-${major}-0`;

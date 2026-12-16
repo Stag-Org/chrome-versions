@@ -1,0 +1,62 @@
+name: Mirror Ulixee Releases
+# Copies older Chrome builds from ulixee/chrome-versions releases into this repository's releases, then
+# publishes their @stag-org/chrome-<major>-0 packages. For Chromes older than MIN_MAJOR_VERSION, whose
+# installers Google no longer serves (Hero's weekly older-Chrome tests use 135 and 130).
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: 'Versions to copy, comma-separated (every OS build the package needs)'
+        required: true
+        default: '135.0.7049.115,135.0.7049.114,130.0.6723.117,130.0.6723.116'
+      majors:
+        description: 'Chrome majors to publish packages for, comma-separated'
+        required: true
+        default: '135,130'
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions:
+  contents: write # create releases, upload assets, commit npm-published-packages.json
+  packages: write # publish @stag-org packages to GitHub Packages
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@stag-org'
+
+      - name: Yarn Install
+        run: yarn
+        env:
+          HERO_SKIP_CHROME_DOWNLOAD: true
+
+      - name: Copy release assets
+        run: node ./scripts/mirrorUlixeeReleases.js
+        env:
+          MIRROR_VERSIONS: ${{ inputs.versions }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish @stag-org packages
+        run: node ./scripts/npmPublish.js
+        env:
+          ONLY_MAJORS: ${{ inputs.majors }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          branch: main
+          commit_message: Record mirrored packages
+          file_pattern: npm-published-packages.json
