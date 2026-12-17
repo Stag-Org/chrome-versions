@@ -211,6 +211,8 @@ async function getChromeUpdateUrlsLinux() {
     Versions.set(version, {
       linux: `http://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${version}-1_amd64.deb`,
       linux_rpm: `http://dl.google.com/linux/chrome/rpm/stable/x86_64/google-chrome-stable-${version}-1.x86_64.rpm`,
+      // Google has published arm64 debs since Chrome 156.
+      linux_arm64: `http://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${version}-1_arm64.deb`,
     });
   }
 }

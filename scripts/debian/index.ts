@@ -16,10 +16,10 @@ export async function process(
     downloaded = await downloadInstaller(url, os, version);
   } catch (error) {
     if (String(error) === 'Not found' || error.response?.status === 404) {
-      Versions.set(version, {
-        linux: undefined,
-        linux_rpm: undefined,
-      });
+      Versions.set(
+        version,
+        os === 'linux' ? { linux: undefined, linux_rpm: undefined } : { [os]: undefined },
+      );
     }
     console.log('Could not download file at %s', url);
     return;

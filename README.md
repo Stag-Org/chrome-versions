@@ -62,6 +62,12 @@ Chown: You may need to run `chown _apt {path to chrome}/install-dependencies.deb
 
 NOTE: Dependencies should be automatically resolved by apt. If this proves not to be the case, please share your experience!
 
+On Fedora-family systems (Fedora, RHEL, Amazon Linux 2023), `@stag-org/chrome-app` instead writes `/tmp/dnf-install-chrome-dependencies.sh`, which installs the missing libraries with dnf by the names `ldd` reports.
+
+#### ARM64
+
+From Chrome 156, each release also has a `chrome_<version>_linux_arm64.tar.gz`, repackaged from Google's arm64 `.deb` (`linux_arm64` in `versions.json`). `@stag-org/chrome-app` 1.2.0 and up picks it on arm64 Linux. Google has no arm64 Linux Chrome before 156, so older majors are x86 only.
+
 ### Linux Side-by-Side Debian Installers
 
 Linux also includes Debian and Ubuntu ".deb" files that can be installed with `apt -y install <path>`. Installers have had cron, user/desktop settings and apt updating removed. Each installer has also been modified to install at /opt/google/chrome/{version}/.

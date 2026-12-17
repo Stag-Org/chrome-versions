@@ -2,7 +2,7 @@
 
 import * as Fs from 'fs';
 import * as Path from 'path';
-import { isDebianFlavor } from '../lib/LinuxUtils';
+import { isDebianFlavor, isFedoraFlavor } from '../lib/LinuxUtils';
 import ChromeApp from '../index';
 
 function noOp() {
@@ -14,6 +14,12 @@ if (process.platform === 'linux') {
     const isDebian = await isDebianFlavor();
     if (isDebian) {
       const path = ChromeApp.aptScriptPath;
+      if (Fs.existsSync(path)) {
+        process.stdout.write(path);
+        return;
+      }
+    } else if (await isFedoraFlavor()) {
+      const path = ChromeApp.dnfScriptPath;
       if (Fs.existsSync(path)) {
         process.stdout.write(path);
         return;

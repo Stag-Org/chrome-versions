@@ -15,7 +15,8 @@ export async function isFedoraFlavor(): Promise<boolean> {
   const valuesByKey = await getLinuxOsRelease();
   if (!valuesByKey) return false;
   return (
-    valuesByKey.get('id_like').includes('fedora') ||
+    valuesByKey.get('id') === 'fedora' ||
+    valuesByKey.get('id_like')?.includes('fedora') ||
     (await existsAsync(`/etc/redhat-release`)) ||
     (await existsAsync(`/etc/SuSE-release`))
   );

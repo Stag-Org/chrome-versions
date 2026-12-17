@@ -17,7 +17,7 @@ const latestPackageVersion = TemplatePackageJson.version.split('.').pop();
 type IPlatform = typeof ChromeApp.prototype.osPlatformName;
 
 // A package version is never republished, so wait until every OS has a build.
-const REQUIRED_OSES = (process.env.REQUIRED_OSES ?? 'linux,mac,mac_arm64,win32,win64')
+const REQUIRED_OSES = (process.env.REQUIRED_OSES ?? 'linux,linux_arm64,mac,mac_arm64,win32,win64')
   .split(',')
   .map(x => x.trim())
   .filter(Boolean);
@@ -28,6 +28,13 @@ const ONLY_MAJORS = (process.env.ONLY_MAJORS ?? '')
   .split(',')
   .map(x => x.trim())
   .filter(Boolean);
+
+// Google has no arm64 Linux Chrome before 156, so older majors are published without it.
+const FIRST_LINUX_ARM64_MAJOR = 156;
+
+function getRequiredOses(major: number): string[] {
+  return REQUIRED_OSES.filter(os => os !== 'linux_arm64' || major >= FIRST_LINUX_ARM64_MAJOR);
+}
 
 function isPublished(name: string, version: string): boolean {
   try {
@@ -122,7 +129,7 @@ async function main() {
         continue;
       }
 
-      const missingOses = REQUIRED_OSES.filter(os => !lastVersionByOs[os]);
+      const missingOses = getRequiredOses(Number(major)).filter(os => !lastVersionByOs[os]);
       if (missingOses.length) {
         console.log('Not publishing %s@%s yet; no build for %s', name, version, missingOses);
         continue;

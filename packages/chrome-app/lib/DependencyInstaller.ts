@@ -2,18 +2,22 @@ import { promises as Fs } from 'fs';
 import * as path from 'path';
 import ChromeApp from '../index';
 import { existsAsync } from './dirUtils';
-import { isDebianFlavor } from './LinuxUtils';
+import { isDebianFlavor, isFedoraFlavor } from './LinuxUtils';
 import { DependenciesMissingError } from './DependenciesMissingError';
 import { findMissingHostDependencies } from './findMissingHostDependencies';
 
 export class DependencyInstaller {
-  constructor(private chromeApp: ChromeApp, readonly aptScriptPath: string) {}
+  constructor(
+    private chromeApp: ChromeApp,
+    readonly aptScriptPath: string,
+    readonly dnfScriptPath: string,
+  ) {}
 
   public async validate() {
     const platform = this.chromeApp.osPlatformName;
 
     const isWindows64 = platform === 'win64';
-    const isLinux = platform === 'linux';
+    const isLinux = this.chromeApp.isLinux();
 
     if (!isLinux && !isWindows64) return;
     if (await this.isValidated()) return;
@@ -21,6 +25,7 @@ export class DependencyInstaller {
     const installDirectory = path.dirname(this.chromeApp.executablePath);
     const missingDeps = await findMissingHostDependencies(installDirectory);
     const isDebian = isLinux && (await isDebianFlavor());
+    const isFedora = isLinux && !isDebian && (await isFedoraFlavor());
     if (!missingDeps.size) {
       await this.markValidated();
       return;
@@ -48,6 +53,17 @@ ${this.aptScriptPath}
 missing: ${[...missingDeps].join(', ')}
 `;
       }
+    } else if (isFedora) {
+      await this.appendDnfInstallNeeded(missingDeps);
+      resolutionMessage = `You can resolve this by running the dnf dependency installer at:
+-------------------------------------------------
+
+${this.dnfScriptPath}
+
+-------------------------------------------------
+
+missing: ${[...missingDeps].join(', ')}
+`;
     } else {
       resolutionMessage = `You need to install the following libraries: ${['', ...missingDeps].join(
         '\n    ',
@@ -82,6 +98,28 @@ fi
     return true;
   }
 
+  /**
+   * Fedora-family systems (Fedora, RHEL, Amazon Linux 2023) can't use the bundled
+   * install-dependencies.deb. dnf installs a library from the file name ldd reports missing,
+   * because every rpm declares the libraries it ships as "<soname>()(64bit)".
+   */
+  private async appendDnfInstallNeeded(missingDeps: Set<string>): Promise<void> {
+    const existing = await this.getInstallerScript(this.dnfScriptPath, 'DNF');
+    const installPath = path.dirname(this.chromeApp.executablePath);
+    if (existing.includes(installPath)) return;
+
+    const provides = [...missingDeps].map(dep => `'${dep}()(64bit)'`).join(' ');
+    await Fs.appendFile(
+      this.dnfScriptPath,
+      `
+if [ ! -f "${installPath}/.validated" ]; then
+  dnf install -y --setopt=install_weak_deps=False liberation-fonts;
+  dnf install -y --setopt=install_weak_deps=False ${provides} && touch ${installPath}/.validated && chmod 777 ${installPath}/.validated;
+fi
+`,
+    );
+  }
+
   private isValidated(): Promise<boolean> {
     const validatedPath = this.getValidatedPath();
     return existsAsync(validatedPath);
@@ -97,24 +135,27 @@ fi
     return `${installPath}/.validated`;
   }
 
-  private async getAptScript(): Promise<string> {
-    const aptScriptPath = this.aptScriptPath;
-    const scriptExists = await existsAsync(aptScriptPath);
+  private getAptScript(): Promise<string> {
+    return this.getInstallerScript(this.aptScriptPath, 'APT');
+  }
+
+  private async getInstallerScript(scriptPath: string, installer: string): Promise<string> {
+    const scriptExists = await existsAsync(scriptPath);
     if (scriptExists === false) {
       await Fs.writeFile(
-        aptScriptPath,
+        scriptPath,
         `#!/bin/bash
 
 if [ "$(whoami)" != "root" ]; then
-  read -p "This script helps install Chrome dependencies using APT installers. You'll be prompted for sudo access, so please look at the contents. (enter to continue)";
+  read -p "This script helps install Chrome dependencies using ${installer} installers. You'll be prompted for sudo access, so please look at the contents. (enter to continue)";
   su root;
 fi
 
 `,
       );
-      await Fs.chmod(aptScriptPath, 0o755);
+      await Fs.chmod(scriptPath, 0o755);
     }
-    return await Fs.readFile(aptScriptPath, 'utf8');
+    return await Fs.readFile(scriptPath, 'utf8');
   }
 }
 

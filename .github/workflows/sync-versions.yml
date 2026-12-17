@@ -92,10 +92,11 @@ jobs:
         env:
           HERO_SKIP_CHROME_DOWNLOAD: true
 
+      # dpkg -x and dpkg-deb don't check the architecture, so this x86 runner repackages arm64 debs too.
       - name: Synchronize Versions File
         run: node ./scripts/syncVersions.js
         env:
-          SYNC_OS_KEYS: linux
+          SYNC_OS_KEYS: linux,linux_arm64
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish @stag-org packages

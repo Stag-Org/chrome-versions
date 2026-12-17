@@ -6,21 +6,24 @@ import { installChrome } from './lib/installChrome';
 
 const windowsLocalAppData = process.env.LOCALAPPDATA || Path.join(Os.homedir(), 'AppData', 'Local');
 
-type IPlatformName = 'linux' | 'mac' | 'mac_arm64' | 'win32' | 'win64';
+type IPlatformName = 'linux' | 'linux_arm64' | 'mac' | 'mac_arm64' | 'win32' | 'win64';
 
 export default class ChromeApp {
   public static aptScriptPath = `/tmp/apt-install-chrome-dependencies.sh`;
+  public static dnfScriptPath = `/tmp/dnf-install-chrome-dependencies.sh`;
 
   private static relativeChromeExecutablePathsByOs = {
     mac_arm64: Path.join('Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
     mac: Path.join('Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
     linux: 'chrome',
+    linux_arm64: 'chrome',
     win32: 'chrome.exe',
     win64: 'chrome.exe',
   };
 
   public static cacheDirectoryByPlatform = {
     linux: process.env.XDG_CACHE_HOME || Path.join(Os.homedir(), '.cache'),
+    linux_arm64: process.env.XDG_CACHE_HOME || Path.join(Os.homedir(), '.cache'),
     mac: Path.join(Os.homedir(), 'Library', 'Caches'),
     mac_arm64: Path.join(Os.homedir(), 'Library', 'Caches'),
     win32: windowsLocalAppData,
@@ -98,12 +101,20 @@ export default class ChromeApp {
   }
 
   public async validateHostRequirements(): Promise<void> {
-    const dependencyInstaller = new DependencyInstaller(this, ChromeApp.aptScriptPath);
+    const dependencyInstaller = new DependencyInstaller(
+      this,
+      ChromeApp.aptScriptPath,
+      ChromeApp.dnfScriptPath,
+    );
     await dependencyInstaller.validate();
   }
 
   public async install(): Promise<void> {
     return installChrome(this);
+  }
+
+  public isLinux(): boolean {
+    return this.osPlatformName === 'linux' || this.osPlatformName === 'linux_arm64';
   }
 
   private isWindows(): boolean {
@@ -116,7 +127,11 @@ export default class ChromeApp {
       if (Os.arch() === 'arm64') return 'mac_arm64';
       return 'mac';
     }
-    if (osPlatformName === 'linux') return 'linux';
+    if (osPlatformName === 'linux') {
+      // Google has published arm64 Linux Chrome since Chrome 156.
+      if (Os.arch() === 'arm64') return 'linux_arm64';
+      return 'linux';
+    }
     if (osPlatformName === 'win32') {
       if (Os.arch() === 'x64') return 'win64';
       return 'win32';

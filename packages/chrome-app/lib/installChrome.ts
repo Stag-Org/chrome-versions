@@ -71,7 +71,11 @@ export async function getDownloadRequest(
   const release = await getJson(releaseUrl, apiHeaders);
   const asset = release.assets?.find(x => x.name === downloadFilename);
   if (!asset) {
-    throw new Error(`Release ${fullVersion} in ${getRepo()} has no asset ${downloadFilename}`);
+    let message = `Release ${fullVersion} in ${getRepo()} has no asset ${downloadFilename}`;
+    if (downloadFilename.endsWith('_linux_arm64.tar.gz')) {
+      message += '. Google has only published arm64 Linux Chrome since Chrome 156.';
+    }
+    throw new Error(message);
   }
   return {
     url: asset.url,
@@ -120,6 +124,9 @@ function downloadFile(
     const request = httpGet(url, response => {
       if (response.statusCode !== 200) {
         let message = `Download failed: server returned code ${response.statusCode}. URL: ${url}`;
+        if (response.statusCode === 404 && url.includes('_linux_arm64.tar.gz')) {
+          message += `. Google has only published arm64 Linux Chrome since Chrome 156.`;
+        }
         if (response.statusCode === 404 && !headers?.Authorization) {
           message += `. If ${getRepo()} is private, set CHROME_VERSIONS_TOKEN (or GITHUB_TOKEN) to a token that can read it.`;
         }

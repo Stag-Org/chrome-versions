@@ -43,7 +43,12 @@ async function spawnMissingDepsCheck(filePath: string): Promise<string[]> {
     env: process.env,
   });
   spawned.stdout.setEncoding('utf8');
-  spawned.stdout.on('data', data => (stdout += (data ?? '').toLowerCase()));
+  // Linux library names are case-sensitive (libX11.so.6), and dnf installs them by exact name.
+  const isWindows = process.platform === 'win32';
+  spawned.stdout.on('data', data => {
+    const text = data ?? '';
+    stdout += isWindows ? text.toLowerCase() : text;
+  });
 
   await new Promise<void>(resolve => {
     spawned.once('close', code => {
