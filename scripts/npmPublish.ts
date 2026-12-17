@@ -4,7 +4,7 @@ import { execSync } from 'child_process';
 import versions from '../versions.json';
 import TemplatePackageJson from '../packages/_chrome-version-template/package.json';
 import PublishedJson from '../npm-published-packages.json';
-import GithubReleases from './GithubReleases';
+import { getBuildStore } from './BuildStore';
 import ChromeAppPackageJson from '../packages/chrome-app/package.json';
 
 // Packages go to GitHub Packages under the @stag-org scope. Ulixee's history is in
@@ -62,7 +62,7 @@ function publishChromeAppIfNeeded(): void {
 
 async function main() {
   publishChromeAppIfNeeded();
-  const releases = new GithubReleases();
+  const store = getBuildStore();
   const versionMap: {
     [majorVersion: string]: [minor: number, patch: number, platforms: IPlatform[]][];
   } = {};
@@ -141,9 +141,8 @@ async function main() {
         for (const [os, version] of Object.entries(lastVersionByOs)) {
           if (os === 'linux_rpm') continue;
           const downloadFilename = `chrome_${version}_${os}.tar.gz`;
-          const release = await releases.get(version);
-          if (!release?.assets.some(x => x.name === downloadFilename)) {
-            console.warn('Chrome asset not available on GitHub yet', {
+          if (!(await store.has(version, os))) {
+            console.warn('Chrome build not stored yet', {
               downloadFilename,
               fullVersion,
             });
@@ -153,7 +152,7 @@ async function main() {
         }
         if (!hasAllVersions) continue;
       } catch (err) {
-        console.error('ERROR checking for release assets %s', fullVersion, err);
+        console.error('ERROR checking for stored builds %s', fullVersion, err);
         continue;
       }
 

@@ -1,14 +1,10 @@
-import GithubReleases from '../GithubReleases';
+import { IBuildStore } from '../BuildStore';
 import { getAssetPath } from '../dirUtils';
 import { downloadInstaller } from '../downloadInstaller';
 import Versions from '../Versions';
 import rebundleDeb from './rebundleDeb';
 
-export async function process(
-  os: string,
-  version: string,
-  releases: GithubReleases,
-): Promise<void> {
+export async function process(os: string, version: string, store: IBuildStore): Promise<void> {
   const assetPath = getAssetPath(os, version);
   const url = Versions.get(version)[os];
   let downloaded: string;
@@ -25,6 +21,5 @@ export async function process(
     return;
   }
   await rebundleDeb(downloaded, assetPath, version);
-  let release = await releases.get(version);
-  await releases.uploadAsset(release, assetPath);
+  await store.upload(version, os, assetPath);
 }

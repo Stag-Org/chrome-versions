@@ -1,0 +1,50 @@
+name: Copy Chrome Builds to the Registry
+
+# One-off, while builds move from release assets to the private registry: copies each release's
+# chrome_<version>_<os>.tar.gz to CHROME_BUILDS_IMAGE (tag <version>-<os>), skipping builds already
+# there and checking each copy's sha256. Run it before setting BUILD_STORE to both or registry.
+# Never upload these files as workflow artifacts (see sync-versions.yml).
+
+on:
+  workflow_dispatch:
+    inputs:
+      min_major_version:
+        description: 'Oldest Chrome major to copy (empty = all)'
+        required: false
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions:
+  contents: read # read the release assets
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    environment: chrome-builds
+    env:
+      CHROME_BUILDS_IMAGE: ${{ vars.CHROME_BUILDS_IMAGE || 'ghcr.io/stag-org/chrome-builds' }}
+      CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: yarn
+        env:
+          HERO_SKIP_CHROME_DOWNLOAD: true
+
+      - uses: oras-project/setup-oras@v1
+
+      - name: Refuse a public Chrome builds package
+        run: node ./scripts/checkRegistryVisibility.js
+
+      - name: Copy
+        run: node ./scripts/copyReleasesToRegistry.js
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MIN_MAJOR_VERSION: ${{ inputs.min_major_version || '0' }}

@@ -78,5 +78,5 @@ interface IGithubRelease {
   upload_url: string;
   id: number;
   tag_name: string;
-  assets: { name: string; id: number; browser_download_url: string }[];
+  assets: { name: string; id: number; url: string; browser_download_url: string }[];
 }

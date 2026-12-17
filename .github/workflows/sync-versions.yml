@@ -1,5 +1,10 @@
 name: Sync Version Releases
 
+# Chrome builds are modified Google Chrome and must never become public. If this repository is
+# public: never trigger this workflow (or any that holds CHROME_BUILDS_TOKEN) on pull_request or
+# pull_request_target, never upload Chrome files with actions/upload-artifact, and never cache
+# them with actions/cache; logs, artifacts and caches of a public repository can be read by anyone.
+
 on:
   push:
     branches: [main]
@@ -20,10 +25,16 @@ permissions:
 env:
   # Only Chrome majors from this version up get releases and packages. Push runs have no inputs and use 159.
   MIN_MAJOR_VERSION: ${{ inputs.min_major_version || '159' }}
+  # Where builds are stored (scripts/BuildStore.ts): releases, registry or both. Set the repository
+  # variable BUILD_STORE to move them; the registry needs the CHROME_BUILDS_TOKEN secret of the
+  # chrome-builds environment (a classic token with write:packages).
+  BUILD_STORE: ${{ vars.BUILD_STORE || 'releases' }}
+  CHROME_BUILDS_IMAGE: ${{ vars.CHROME_BUILDS_IMAGE || 'ghcr.io/stag-org/chrome-builds' }}
 
 jobs:
   windows:
     runs-on: windows-latest
+    environment: chrome-builds
 
     steps:
       - name: Check out Git repository
@@ -39,14 +50,26 @@ jobs:
         env:
           HERO_SKIP_CHROME_DOWNLOAD: true
 
+      - name: Install oras
+        if: env.BUILD_STORE != 'releases'
+        uses: oras-project/setup-oras@v1
+
+      - name: Refuse a public Chrome builds package
+        if: env.BUILD_STORE != 'releases'
+        run: node ./scripts/checkRegistryVisibility.js
+        env:
+          CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
+
       - name: Synchronize Versions File
         run: node ./scripts/syncVersions.js
         env:
           SYNC_OS_KEYS: win32,win64
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
 
   mac:
     runs-on: macos-latest
+    environment: chrome-builds
     needs: windows
 
     steps:
@@ -63,15 +86,27 @@ jobs:
         env:
           HERO_SKIP_CHROME_DOWNLOAD: true
 
+      - name: Install oras
+        if: env.BUILD_STORE != 'releases'
+        uses: oras-project/setup-oras@v1
+
+      - name: Refuse a public Chrome builds package
+        if: env.BUILD_STORE != 'releases'
+        run: node ./scripts/checkRegistryVisibility.js
+        env:
+          CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
+
       # Apple silicon builds are signed ad hoc in convertMacDmg.ts; no certificate needed.
       - name: Synchronize Versions File
         run: node ./scripts/syncVersions.js
         env:
           SYNC_OS_KEYS: mac,mac_arm64
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
 
   ubuntu:
     runs-on: ubuntu-latest
+    environment: chrome-builds
     needs: [windows, mac]
 
     steps:
@@ -92,17 +127,29 @@ jobs:
         env:
           HERO_SKIP_CHROME_DOWNLOAD: true
 
+      - name: Install oras
+        if: env.BUILD_STORE != 'releases'
+        uses: oras-project/setup-oras@v1
+
+      - name: Refuse a public Chrome builds package
+        if: env.BUILD_STORE != 'releases'
+        run: node ./scripts/checkRegistryVisibility.js
+        env:
+          CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
+
       # dpkg -x and dpkg-deb don't check the architecture, so this x86 runner repackages arm64 debs too.
       - name: Synchronize Versions File
         run: node ./scripts/syncVersions.js
         env:
           SYNC_OS_KEYS: linux,linux_arm64
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
 
       - name: Publish @stag-org packages
         run: node ./scripts/npmPublish.js
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: stefanzweifel/git-auto-commit-action@v5
