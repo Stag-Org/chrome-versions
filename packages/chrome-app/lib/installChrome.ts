@@ -1,13 +1,19 @@
 import ProgressBar from 'progress';
-import * as http from 'http';
-import * as https from 'https';
-import { getRequestOptionsWithProxy } from './proxy';
+import { createHash } from 'crypto';
 import { createGunzip } from 'zlib';
 import * as Tar from 'tar';
 import * as Fs from 'fs';
 import { existsSync } from 'fs';
 import ChromeApp from '../index';
-import { getGithubToken, getMirrorUrl, getPublicDownloadUrl, getRepo } from './downloadSource';
+import {
+  getDownloadSourceMode,
+  getGithubToken,
+  getMirrorUrl,
+  getPublicDownloadUrl,
+  getRepo,
+} from './downloadSource';
+import { httpGet, httpGetText } from './http';
+import { getRegistryBlob, getRegistryImage, getRegistryTag } from './registry';
 
 const skipDownloadEnvVar = 'HERO_SKIP_CHROME_DOWNLOAD';
 
@@ -26,12 +32,22 @@ export async function installChrome(chromeApp: ChromeApp) {
     const osPlatformName = chromeApp.osPlatformName;
     const downloadFilename = `chrome_${fullVersion}_${osPlatformName}.tar.gz`;
 
-    const { url, headers } = await getDownloadRequest(fullVersion, downloadFilename);
-    npmlog(`Downloading Chrome ${fullVersion} from ${url}.`);
+    const { url, headers, digest, source } = await getDownloadRequest(
+      fullVersion,
+      downloadFilename,
+      osPlatformName,
+    );
+    npmlog(`Downloading Chrome ${fullVersion} from ${source}.`);
 
     const cwd = chromeApp.workingDir;
     if (!existsSync(cwd)) Fs.mkdirSync(cwd, { recursive: true });
-    await downloadFile(chromeApp.fullVersion, url, cwd, headers);
+    try {
+      await downloadFile(chromeApp.fullVersion, url, cwd, headers, digest);
+    } catch (error) {
+      // don't leave a partly extracted (or unverified) Chrome that would look installed
+      await Fs.promises.rm(chromeApp.versionDir, { recursive: true, force: true }).catch(() => null);
+      throw error;
+    }
     await Fs.promises.chmod(chromeApp.executablePath, 0o755);
     if (chromeApp.symlinkVersionDir) {
       await Fs.promises.symlink(chromeApp.versionDir, chromeApp.symlinkVersionDir, 'dir');
@@ -50,13 +66,53 @@ export async function installChrome(chromeApp: ChromeApp) {
   }
 }
 
+export interface IDownloadRequest {
+  url: string;
+  headers?: Record<string, string>;
+  // sha256:<hex> of the tarball, when the source records one (the registry does)
+  digest?: string;
+  // where it comes from, for log messages (never includes a token)
+  source: string;
+}
+
+/**
+ * Where to download a Chrome build from, in this order:
+ * 1. CHROME_VERSIONS_DOWNLOAD_URL, a mirror, if set.
+ * 2. The container registry (CHROME_BUILDS_IMAGE, default ghcr.io/stag-org/chrome-builds).
+ * 3. Release assets of CHROME_VERSIONS_REPO, while builds are moving to the registry.
+ * CHROME_BUILDS_SOURCE=registry or =releases uses only that one.
+ */
 export async function getDownloadRequest(
   fullVersion: string,
   downloadFilename: string,
-): Promise<{ url: string; headers?: Record<string, string> }> {
+  osPlatformName?: string,
+): Promise<IDownloadRequest> {
+  if (getMirrorUrl()) {
+    const url = getPublicDownloadUrl(fullVersion, downloadFilename);
+    return { url, source: url };
+  }
+
   const token = getGithubToken();
-  if (getMirrorUrl() || !token) {
-    return { url: getPublicDownloadUrl(fullVersion, downloadFilename) };
+  const mode = getDownloadSourceMode();
+  if (mode !== 'releases') {
+    const image = getRegistryImage();
+    const os = osPlatformName ?? downloadFilename.replace(/^chrome_[^_]+_(.+)\.tar\.gz$/, '$1');
+    const tag = getRegistryTag(fullVersion, os);
+    try {
+      const blob = await getRegistryBlob(image, tag, downloadFilename, token);
+      return { url: blob.url, headers: blob.headers, digest: blob.digest, source: `${image}:${tag}` };
+    } catch (error) {
+      if (mode === 'registry') throw error;
+      npmlog(
+        `Chrome ${fullVersion} not downloadable from ${image}:${tag} (${error.message}); ` +
+          `trying ${getRepo()} releases.`,
+      );
+    }
+  }
+
+  if (!token) {
+    const url = getPublicDownloadUrl(fullVersion, downloadFilename);
+    return { url, source: url };
   }
 
   // Release assets in a private repository can only be downloaded through the API.
@@ -66,7 +122,10 @@ export async function getDownloadRequest(
     'User-Agent': 'stag-org-chrome-app',
     'X-GitHub-Api-Version': '2022-11-28',
   };
-  const apiBase = (process.env.CHROME_VERSIONS_API_URL || 'https://api.github.com').replace(/\/+$/, '');
+  const apiBase = (process.env.CHROME_VERSIONS_API_URL || 'https://api.github.com').replace(
+    /\/+$/,
+    '',
+  );
   const releaseUrl = `${apiBase}/repos/${getRepo()}/releases/tags/${fullVersion}`;
   const release = await getJson(releaseUrl, apiHeaders);
   const asset = release.assets?.find(x => x.name === downloadFilename);
@@ -80,38 +139,18 @@ export async function getDownloadRequest(
   return {
     url: asset.url,
     headers: { ...apiHeaders, Accept: 'application/octet-stream' },
+    source: `${getRepo()} release ${fullVersion}`,
   };
 }
 
-function getJson(url: string, headers: Record<string, string>): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const request = httpGet(
-      url,
-      response => {
-        const chunks: Buffer[] = [];
-        response.on('data', chunk => chunks.push(chunk));
-        response.on('error', reject);
-        response.on('end', () => {
-          const body = Buffer.concat(chunks).toString('utf8');
-          if (response.statusCode !== 200) {
-            reject(
-              new Error(
-                `GitHub API returned ${response.statusCode} for ${url}. Check that your token can read ${getRepo()}. ${body}`,
-              ),
-            );
-            return;
-          }
-          try {
-            resolve(JSON.parse(body));
-          } catch (error) {
-            reject(error);
-          }
-        });
-      },
-      headers,
+async function getJson(url: string, headers: Record<string, string>): Promise<any> {
+  const response = await httpGetText(url, headers);
+  if (response.statusCode !== 200) {
+    throw new Error(
+      `GitHub API returned ${response.statusCode} for ${url}. Check that your token can read ${getRepo()}. ${response.body}`,
     );
-    request.once('error', reject);
-  });
+  }
+  return JSON.parse(response.body);
 }
 
 function downloadFile(
@@ -119,6 +158,7 @@ function downloadFile(
   url: string,
   cwd: string,
   headers?: Record<string, string>,
+  digest?: string,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = httpGet(url, response => {
@@ -137,14 +177,32 @@ function downloadFile(
         return;
       }
 
+      const [algorithm, expectedHex] = (digest ?? '').split(':');
+      const hash = algorithm === 'sha256' && expectedHex ? createHash('sha256') : undefined;
+      if (hash) response.on('data', chunk => hash.update(chunk));
+
       response
         .pipe(createGunzip())
+        .on('error', reject)
         .pipe(
           Tar.extract({
             cwd,
           }),
         )
-        .on('finish', resolve)
+        .on('finish', () => {
+          if (hash) {
+            const actual = hash.digest('hex');
+            if (actual !== expectedHex) {
+              reject(
+                new Error(
+                  `Chrome ${fullVersion} download is corrupt: sha256 ${actual}, expected ${expectedHex}`,
+                ),
+              );
+              return;
+            }
+          }
+          resolve();
+        })
         .on('error', reject);
 
       const totalBytes = parseInt(response.headers['content-length'], 10);
@@ -192,31 +250,6 @@ export function shouldSkipDownload() {
   }
 
   return false;
-}
-
-function httpGet(
-  url: string,
-  response: (x: http.IncomingMessage) => void,
-  headers?: Record<string, string>,
-): http.ClientRequest {
-  const options = getRequestOptionsWithProxy(url);
-  if (headers) options.headers = { ...(options.headers ?? {}), ...headers };
-  const httpModule = url.startsWith('https:') ? https : http;
-
-  const request = httpModule.request(options, (res: http.IncomingMessage): void => {
-    if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-      res.resume();
-      // Redirects from the GitHub API go to signed storage urls that reject an Authorization
-      // header, so only keep headers when staying on the same host.
-      const location = new URL(res.headers.location, url).href;
-      const sameHost = new URL(location).host === new URL(url).host;
-      httpGet(location, response, sameHost ? headers : undefined);
-    } else {
-      response(res);
-    }
-  });
-  request.end();
-  return request;
 }
 
 function getEnv(key: string): string {

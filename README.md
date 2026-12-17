@@ -7,6 +7,11 @@
 > - Packages are `@stag-org/chrome-app` and `@stag-org/chrome-<major>-0`, published to GitHub Packages.
 > - This repository is private, so `@stag-org/chrome-app` downloads release assets through the GitHub API with a token. It uses the first of `CHROME_VERSIONS_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `NODE_AUTH_TOKEN` or the `//npm.pkg.github.com/:_authToken` line of an `.npmrc`. The token needs read access to this repository (a classic PAT with `repo` and `read:packages`, or a fine-grained token with Contents: read).
 > - `CHROME_VERSIONS_REPO` (`owner/repo`) or `CHROME_VERSIONS_DOWNLOAD_URL` (a mirror holding `<version>/chrome_<version>_<os>.tar.gz`) change where Chrome is downloaded from.
+> - **Builds are moving to a private container registry** in Stag-Org's GitHub Packages, `ghcr.io/stag-org/chrome-builds`, one tag `<version>-<os>` per build, so that this repository's code can be public while the Chrome builds stay private. No Docker is involved: `@stag-org/chrome-app` 1.3.0 downloads the same tarball over HTTPS and checks its sha256.
+>   - Downloads try the registry first, then release assets (`CHROME_BUILDS_SOURCE=registry` or `releases` to use one). `CHROME_BUILDS_IMAGE` changes the registry repository. Reading it needs a classic token with `read:packages`; `GITHUB_PACKAGES_TOKEN` is also accepted.
+>   - Uploads go where the repository variable `BUILD_STORE` says: `releases` (default), `registry` or `both`. The registry needs the `CHROME_BUILDS_TOKEN` secret (classic, `write:packages`) of the `chrome-builds` environment, and each run first checks that the package is private or internal (`scripts/checkRegistryVisibility.ts`).
+>   - "Copy Chrome Builds to the Registry" (`copy-to-registry.yml`) copies existing release assets across once.
+>   - Chrome builds must never be uploaded as workflow artifacts or cached, and workflows holding the token must never run on pull requests.
 > - Apple silicon builds are signed ad hoc instead of with Ulixee's Developer ID; Hero re-signs Chrome before launch anyway.
 > - `cron.yml` starts `sync-versions.yml` itself after recording a new version, so no PAT secret is needed.
 >
