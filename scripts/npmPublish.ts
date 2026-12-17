@@ -43,6 +43,30 @@ function isPublished(name: string, version: string): boolean {
   }
 }
 
+function getLatestTag(name: string): string | undefined {
+  try {
+    const latest = execSync(`npm view ${name} dist-tags.latest --registry=${registry}`, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return latest.trim() || undefined;
+  } catch (err) {
+    const output = `${err}${err.stdout ?? ''}${err.stderr ?? ''}`;
+    if (output.includes('E404') || output.includes('404')) return undefined;
+    throw err;
+  }
+}
+
+function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff) return diff;
+  }
+  return 0;
+}
+
 function publishChromeAppIfNeeded(): void {
   const { name, version } = ChromeAppPackageJson;
   if (isPublished(name, version)) return;
@@ -150,7 +174,11 @@ async function main() {
         continue;
       }
 
-      execSync(`npm publish --registry=${registry}`, {
+      // A Chrome patch can get its last OS build after a newer patch was published. npm won't
+      // move "latest" back to it, so publish it under another tag.
+      const latest = getLatestTag(name);
+      const tag = latest && compareVersions(version, latest) < 0 ? ' --tag backfill' : '';
+      execSync(`npm publish --registry=${registry}${tag}`, {
         cwd: outDir,
         stdio: 'inherit',
       });
