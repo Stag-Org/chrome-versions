@@ -2,6 +2,17 @@
   "160.0.8195.19": {
     "mac": "http://dl.google.com/release2/chrome/ihq5tpjyildncqsyf4i6kvd4ru_160.0.8195.19/com-google-chrome_160.0.8195.19_all_bny4askqpfvl53c3b5nssg6pya.crx3"
   },
+  "159.0.8154.113": {
+    "win32": "http://dl.google.com/release2/chrome/acthc42zhiquf2n5l475c7ptb4qa_159.0.8154.113/159.0.8154.113_chrome_installer_uncompressed.exe",
+    "win64": "http://dl.google.com/release2/chrome/heozedttcijaqlsmbnaqw5ksja_159.0.8154.113/159.0.8154.113_chrome_installer_uncompressed.exe",
+    "mac_arm64": "http://dl.google.com/release2/chrome/pkmqjpbrdc2ppnycbmqarj5et4_159.0.8154.113/com-google-chrome_159.0.8154.113_all_aci2bagcqtlnygg5g7xv6pk6zsmq.crx3",
+    "mac": "http://dl.google.com/release2/chrome/pkmqjpbrdc2ppnycbmqarj5et4_159.0.8154.113/com-google-chrome_159.0.8154.113_all_aci2bagcqtlnygg5g7xv6pk6zsmq.crx3"
+  },
+  "159.0.8154.112": {
+    "linux": "http://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.112-1_amd64.deb",
+    "linux_rpm": "http://dl.google.com/linux/chrome/rpm/stable/x86_64/google-chrome-stable-159.0.8154.112-1.x86_64.rpm",
+    "linux_arm64": "http://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.112-1_arm64.deb"
+  },
   "159.0.8154.108": {
     "win32": "http://dl.google.com/release2/chrome/begxtrkwbbl6vsy6wrbjogz7sm_159.0.8154.108/159.0.8154.108_chrome_installer_uncompressed.exe",
     "win64": "http://dl.google.com/release2/chrome/la4lhznkcwaq2yxveqpoogwlhq_159.0.8154.108/159.0.8154.108_chrome_installer_uncompressed.exe",
