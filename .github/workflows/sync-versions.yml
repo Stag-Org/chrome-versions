@@ -37,10 +37,10 @@ jobs:
 
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -51,7 +51,7 @@ jobs:
 
       - name: Install oras
         if: env.BUILD_STORE != 'releases'
-        uses: oras-project/setup-oras@v1
+        uses: oras-project/setup-oras@v2
 
       - name: Refuse a public Chrome builds package
         if: env.BUILD_STORE != 'releases'
@@ -73,10 +73,10 @@ jobs:
 
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -87,7 +87,7 @@ jobs:
 
       - name: Install oras
         if: env.BUILD_STORE != 'releases'
-        uses: oras-project/setup-oras@v1
+        uses: oras-project/setup-oras@v2
 
       - name: Refuse a public Chrome builds package
         if: env.BUILD_STORE != 'releases'
@@ -110,12 +110,12 @@ jobs:
 
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: 'https://npm.pkg.github.com'
@@ -128,7 +128,7 @@ jobs:
 
       - name: Install oras
         if: env.BUILD_STORE != 'releases'
-        uses: oras-project/setup-oras@v1
+        uses: oras-project/setup-oras@v2
 
       - name: Refuse a public Chrome builds package
         if: env.BUILD_STORE != 'releases'
@@ -153,7 +153,7 @@ jobs:
           # GITHUB_TOKEN can't write them; CHROME_BUILDS_TOKEN (write:packages) can.
           NODE_AUTH_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
 
-      - uses: stefanzweifel/git-auto-commit-action@v5
+      - uses: stefanzweifel/git-auto-commit-action@v7
         with:
           branch: main
           commit_message: Sync Versions Cleanup
