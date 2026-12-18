@@ -19,8 +19,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 
 permissions:
-  contents: write # create releases, upload assets, commit npm-published-packages.json
-  packages: write # publish @stag-org packages to GitHub Packages
+  contents: write # commit npm-published-packages.json (and release assets if BUILD_STORE=releases)
 
 env:
   # Only Chrome majors from this version up get releases and packages. Push runs have no inputs and use 159.
@@ -28,7 +27,7 @@ env:
   # Where builds are stored (scripts/BuildStore.ts): releases, registry or both. Set the repository
   # variable BUILD_STORE to move them; the registry needs the CHROME_BUILDS_TOKEN secret of the
   # chrome-builds environment (a classic token with write:packages).
-  BUILD_STORE: ${{ vars.BUILD_STORE || 'releases' }}
+  BUILD_STORE: ${{ vars.BUILD_STORE || 'registry' }}
   CHROME_BUILDS_IMAGE: ${{ vars.CHROME_BUILDS_IMAGE || 'ghcr.io/stag-org/chrome-builds' }}
 
 jobs:
@@ -150,7 +149,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHROME_BUILDS_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The @stag-org packages were created from the old private repository, so this repository's
+          # GITHUB_TOKEN can't write them; CHROME_BUILDS_TOKEN (write:packages) can.
+          NODE_AUTH_TOKEN: ${{ secrets.CHROME_BUILDS_TOKEN }}
 
       - uses: stefanzweifel/git-auto-commit-action@v5
         with:

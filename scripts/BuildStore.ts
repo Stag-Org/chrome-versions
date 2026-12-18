@@ -13,9 +13,9 @@ import {
 
 /**
  * Where built Chrome tarballs are kept. BUILD_STORE picks it:
- * - releases (default): release assets of this repository, as before.
- * - registry: tags `<version>-<os>` in CHROME_BUILDS_IMAGE (default ghcr.io/stag-org/chrome-builds),
+ * - registry (default): tags `<version>-<os>` in CHROME_BUILDS_IMAGE (default ghcr.io/stag-org/chrome-builds),
  *   a private container registry repository. Uploads use the oras CLI and CHROME_BUILDS_TOKEN.
+ * - releases: release assets of this repository, as before the move. Never in a public repository.
  * - both: each build goes to both, while installs still use chrome-app versions before 1.3.0.
  */
 export interface IBuildStore {
@@ -24,7 +24,7 @@ export interface IBuildStore {
 }
 
 export function getBuildStore(): IBuildStore {
-  const kind = (process.env.BUILD_STORE || 'releases').toLowerCase();
+  const kind = (process.env.BUILD_STORE || 'registry').toLowerCase();
   if (kind === 'releases') return new ReleasesStore();
   if (kind === 'registry') return new RegistryStore();
   if (kind === 'both') return new BothStores(new ReleasesStore(), new RegistryStore());
