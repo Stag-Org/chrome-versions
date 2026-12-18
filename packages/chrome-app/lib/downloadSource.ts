@@ -10,14 +10,15 @@ import * as Path from 'path';
  * - CHROME_BUILDS_IMAGE: the container registry repository holding the builds, one tag
  *   `<fullVersion>-<os>` each. Defaults to ghcr.io/stag-org/chrome-builds (lib/registry.ts).
  * - CHROME_VERSIONS_REPO: `owner/repo` of a GitHub repository whose releases hold the
- *   tarballs. Defaults to Stag-Org/chrome-versions.
+ *   tarballs. Defaults to Stag-Org/chrome-versions-private, the archived repository that holds
+ *   the builds released up to December 2026.
  * - CHROME_BUILDS_SOURCE: `registry` or `releases` to use only that source. By default the
  *   registry is tried first and releases second.
  * - CHROME_VERSIONS_TOKEN (or GITHUB_PACKAGES_TOKEN, GITHUB_TOKEN, GH_TOKEN, NODE_AUTH_TOKEN, or the
  *   `//npm.pkg.github.com/:_authToken` in an .npmrc): reads the private registry (a classic token
  *   with read:packages) and fetches release assets through the GitHub API.
  */
-export const defaultRepo = 'Stag-Org/chrome-versions';
+export const defaultRepo = 'Stag-Org/chrome-versions-private';
 
 export function getRepo(): string {
   return process.env.CHROME_VERSIONS_REPO || defaultRepo;
