@@ -45,6 +45,8 @@ jobs:
       - name: Yarn Install
         run: yarn
         env:
+          # setup-node writes an .npmrc that reads NODE_AUTH_TOKEN, and yarn fails if it is unset.
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HERO_SKIP_CHROME_DOWNLOAD: true
 
       - name: Install oras
