@@ -4,6 +4,7 @@ import { execSync } from 'child_process';
 import versions from '../versions.json';
 import TemplatePackageJson from '../packages/_chrome-version-template/package.json';
 import PublishedJson from '../npm-published-packages.json';
+import PackagePatches from '../package-patches.json';
 import { getBuildStore } from './BuildStore';
 import ChromeAppPackageJson from '../packages/chrome-app/package.json';
 
@@ -13,6 +14,13 @@ const scope = '@stag-org';
 const registry = 'https://npm.pkg.github.com';
 
 const latestPackageVersion = TemplatePackageJson.version.split('.').pop();
+
+// The last part of a major's package versions. Raising a major's entry in package-patches.json publishes
+// its packages again, with what this script now writes: Chrome 158's were published before its arm64
+// Linux builds were stored, so they had no linux_arm64 version.
+function packagePatch(major: string): string {
+  return String((PackagePatches as Record<string, number>)[major] ?? latestPackageVersion);
+}
 
 type IPlatform = typeof ChromeApp.prototype.osPlatformName;
 
@@ -110,7 +118,7 @@ async function main() {
         if (!ONLY_MAJORS.includes(major)) continue;
       } else if (parseInt(major, 10) < MIN_MAJOR_VERSION_TO_UPDATE) continue;
       // we use Chrome's version
-      const version = `${minor}.${patch}.${latestPackageVersion}`;
+      const version = `${minor}.${patch}.${packagePatch(major)}`;
       const name = `${scope}/chrome-${major}-0`;
       const fullVersion = `${major}.0.${minor}.${patch}`;
 
