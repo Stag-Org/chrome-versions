@@ -34,8 +34,26 @@ export default class ChromeApp {
     return ChromeApp.cacheDirectoryByPlatform[this.osPlatformName];
   }
 
+  /** Where Chrome builds are downloaded, inside the cache directory, unless BROWSERS_DIR is set. */
+  public static browsersDirName = Path.join('stag-org', 'chrome');
+  /**
+   * The download folder before 1.4.0. A version already installed there is used from there, so that upgrading
+   * doesn't download it again. New versions always go to browsersDirName.
+   */
+  public static legacyBrowsersDirName = Path.join('ulixee', 'chrome');
+
+  /**
+   * The folder that holds this version: BROWSERS_DIR if set, otherwise browsersDirName in the cache directory, or
+   * legacyBrowsersDirName when this version is installed only there.
+   */
   public get browsersDir(): string {
-    return process.env.BROWSERS_DIR ?? Path.join(this.cacheDir, 'ulixee', 'chrome');
+    if (process.env.BROWSERS_DIR !== undefined) return process.env.BROWSERS_DIR;
+    const browsersDir = Path.join(this.cacheDir, ChromeApp.browsersDirName);
+    const legacyBrowsersDir = Path.join(this.cacheDir, ChromeApp.legacyBrowsersDirName);
+    if (!this.isInstalledIn(browsersDir) && this.isInstalledIn(legacyBrowsersDir)) {
+      return legacyBrowsersDir;
+    }
+    return browsersDir;
   }
 
   public get versionDir(): string {
@@ -111,6 +129,11 @@ export default class ChromeApp {
 
   public async install(): Promise<void> {
     return installChrome(this);
+  }
+
+  private isInstalledIn(browsersDir: string): boolean {
+    const relativePath = ChromeApp.relativeChromeExecutablePathsByOs[this.osPlatformName];
+    return FsSync.existsSync(Path.join(browsersDir, this.fullVersion, relativePath));
   }
 
   public isLinux(): boolean {
